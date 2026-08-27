@@ -112,7 +112,6 @@ Implemented:
 - CI workflow
 
 Not yet implemented:
-- Catalog vertical slice
 - Auth UI/bootstrap flow
 - Cart
 - inventory transactions
@@ -121,3 +120,21 @@ Not yet implemented:
 - PWA service worker/offline policy implementation
 
 Those begin at Step 10 and must be delivered vertical-slice by vertical-slice.
+
+## Step 10 progress: Catalog vertical slice
+
+Implemented (public, read-only storefront):
+- `GET /api/v1/categories`, `GET /api/v1/products`, `GET /api/v1/products/:slug`
+- Supabase-backed `CatalogRepository` (`worker/infrastructure/catalog/`), relying on RLS
+  (see `supabase/migrations/20260827000100_catalog.sql`) for ACTIVE/`is_active` visibility
+- Product list page (category filter, search, pagination) and product detail page
+  (`src/features/catalog/`)
+
+Not yet covered — human review required before this slice is considered done per
+`CLAUDE.md`'s Definition of Done:
+- No route/integration tests for the new endpoints (only the pre-existing domain unit
+  test for `priceRangeFromVariants` runs)
+- No pgTAP test asserting the catalog RLS policies
+- No admin/catalog-management write API (intentionally deferred, see the migration's
+  own comment)
+- RTM not yet backed by real Requirement IDs (`docs/09-test/RTM.md` notes this)
