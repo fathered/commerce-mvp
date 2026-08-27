@@ -3,7 +3,7 @@ import type { AppEnv } from './types'
 import { requestId } from './middleware/request-id'
 import { errorBoundary } from './middleware/errors'
 import { healthRoute } from './routes/public/health'
-import { catalogRoute } from './routes/public/catalog'
+import { createCatalogRoute } from './routes/public/catalog'
 
 const app = new Hono<AppEnv>()
 
@@ -11,7 +11,7 @@ app.use('*', requestId)
 app.onError(errorBoundary)
 
 app.route('/api/v1', healthRoute)
-app.route('/api/v1', catalogRoute)
+app.route('/api/v1', createCatalogRoute())
 
 app.notFound((c) =>
   c.json(
