@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:db": "supabase test db",
+    "test:db:concurrency": "./scripts/verify-inventory-concurrency.sh",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "supabase:start": "supabase start",

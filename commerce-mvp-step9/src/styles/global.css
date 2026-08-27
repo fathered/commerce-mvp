@@ -183,6 +183,37 @@ dt {
   background: #e5e7eb;
 }
 
+.product-card__image {
+  position: relative;
+}
+
+.stock-badge {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(17 24 39 / 0.55);
+  color: white;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+}
+
+.chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.product-detail__soldout {
+  margin-top: 20px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
 .product-card__name {
   margin: 0;
   font-weight: 600;

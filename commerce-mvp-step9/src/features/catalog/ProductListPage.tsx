@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { CategorySummary, ProductListResult } from '../../../shared/contracts/catalog'
+import type { CategorySummary, ProductListResultWithAvailability } from '../../../shared/contracts/catalog'
 import { fetchCategories, fetchProducts } from './api'
 import { ProductCard } from './ProductCard'
 
@@ -15,7 +15,7 @@ export function ProductListPage({ onSelectProduct }: Props) {
   const [searchInput, setSearchInput] = useState('')
   const [q, setQ] = useState<string | undefined>(undefined)
   const [page, setPage] = useState(1)
-  const [result, setResult] = useState<ProductListResult | null>(null)
+  const [result, setResult] = useState<ProductListResultWithAvailability | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 

@@ -1,8 +1,8 @@
-import type { ProductSummary } from '../../../shared/contracts/catalog'
+import type { ProductSummaryWithAvailability } from '../../../shared/contracts/catalog'
 import { formatPriceRange } from './format'
 
 type Props = {
-  product: ProductSummary
+  product: ProductSummaryWithAvailability
   onSelect: (slug: string) => void
 }
 
@@ -15,6 +15,7 @@ export function ProductCard({ product, onSelect }: Props) {
         ) : (
           <div className="product-card__image-placeholder" />
         )}
+        {!product.inStock && <span className="stock-badge">품절</span>}
       </div>
       <p className="product-card__name">{product.name}</p>
       <p className="product-card__price">{formatPriceRange(product.minPrice, product.maxPrice)}</p>

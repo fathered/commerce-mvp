@@ -1,5 +1,9 @@
 import type { ApiFailure, ApiSuccess } from '../../../shared/contracts/api'
-import type { CategorySummary, ProductDetail, ProductListResult } from '../../../shared/contracts/catalog'
+import type {
+  CategorySummary,
+  ProductDetailWithAvailability,
+  ProductListResultWithAvailability,
+} from '../../../shared/contracts/catalog'
 
 export type ProductListFilters = {
   categoryId?: string | undefined
@@ -24,16 +28,16 @@ export function fetchCategories(): Promise<CategorySummary[]> {
   return requestJson<CategorySummary[]>('/api/v1/categories')
 }
 
-export function fetchProducts(query: ProductListFilters): Promise<ProductListResult> {
+export function fetchProducts(query: ProductListFilters): Promise<ProductListResultWithAvailability> {
   const params = new URLSearchParams()
   if (query.categoryId) params.set('categoryId', query.categoryId)
   if (query.q) params.set('q', query.q)
   params.set('page', String(query.page ?? 1))
   params.set('pageSize', String(query.pageSize ?? 20))
 
-  return requestJson<ProductListResult>(`/api/v1/products?${params.toString()}`)
+  return requestJson<ProductListResultWithAvailability>(`/api/v1/products?${params.toString()}`)
 }
 
-export function fetchProductDetail(slug: string): Promise<ProductDetail> {
-  return requestJson<ProductDetail>(`/api/v1/products/${encodeURIComponent(slug)}`)
+export function fetchProductDetail(slug: string): Promise<ProductDetailWithAvailability> {
+  return requestJson<ProductDetailWithAvailability>(`/api/v1/products/${encodeURIComponent(slug)}`)
 }

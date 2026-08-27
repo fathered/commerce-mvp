@@ -39,7 +39,7 @@ type ProductListRow = {
   slug: string
   product_categories: { category_id: string }[]
   product_images: ImageRow[]
-  product_variants: { price: number; is_active: boolean }[]
+  product_variants: { variant_id: string; price: number; is_active: boolean }[]
 }
 
 type ProductDetailRow = {
@@ -80,6 +80,8 @@ function toProductSummary(row: ProductListRow): ProductSummary {
     minPrice: range?.min ?? null,
     maxPrice: range?.max ?? null,
     categoryIds: row.product_categories.map((category) => category.category_id),
+    // Only active variants are purchasable, so only those are worth an availability lookup.
+    variantIds: row.product_variants.filter((variant) => variant.is_active).map((variant) => variant.variant_id),
   }
 }
 
@@ -141,7 +143,7 @@ export function createSupabaseCatalogRepository(supabaseUrl: string, supabaseAno
       let builder = client
         .from('products')
         .select(
-          `product_id, name, slug, ${categoriesSelector}, product_images(url, display_order, is_primary), product_variants(price, is_active)`,
+          `product_id, name, slug, ${categoriesSelector}, product_images(url, display_order, is_primary), product_variants(variant_id, price, is_active)`,
           { count: 'exact' },
         )
         .order('created_at', { ascending: false })

@@ -1,5 +1,4 @@
 -- Catalog vertical slice: schema shape, storefront visibility (RLS) and write protection.
--- NOTE: not yet executed in CI or locally at the time of writing (see docs/09-test/RTM.md).
 
 begin;
 
@@ -35,35 +34,52 @@ values
   ('44444444-4444-4444-8444-444444444444', '11111111-1111-4111-8111-111111111111', 'RLS-INACTIVE', 'B', 10000, false),
   ('55555555-5555-4555-8555-555555555555', '22222222-2222-4222-8222-222222222222', 'RLS-DRAFT', 'C', 10000, true);
 
+-- Record what the storefront role can see, then assert after switching back.
+-- The assertions themselves must not run as anon: pgTAP lives in the extensions
+-- schema, which the storefront role is not required to reach.
+create temporary table rls_probe (label text primary key, visible_count integer not null);
+grant insert on table rls_probe to anon;
+
 set local role anon;
 
+insert into rls_probe (label, visible_count)
+values
+  ('active_product',
+    (select count(*)::integer from public.products
+      where product_id = '11111111-1111-4111-8111-111111111111')),
+  ('draft_product',
+    (select count(*)::integer from public.products
+      where product_id = '22222222-2222-4222-8222-222222222222')),
+  ('active_variant',
+    (select count(*)::integer from public.product_variants
+      where variant_id = '33333333-3333-4333-8333-333333333333')),
+  ('inactive_variant',
+    (select count(*)::integer from public.product_variants
+      where variant_id = '44444444-4444-4444-8444-444444444444')),
+  ('draft_product_variant',
+    (select count(*)::integer from public.product_variants
+      where variant_id = '55555555-5555-4555-8555-555555555555'));
+
+reset role;
+
 select is(
-  (select count(*)::int from public.products where product_id = '11111111-1111-4111-8111-111111111111'),
-  1,
+  (select visible_count from rls_probe where label = 'active_product'), 1,
   'anon can read an ACTIVE product'
 );
-
 select is(
-  (select count(*)::int from public.products where product_id = '22222222-2222-4222-8222-222222222222'),
-  0,
+  (select visible_count from rls_probe where label = 'draft_product'), 0,
   'anon cannot read a DRAFT product'
 );
-
 select is(
-  (select count(*)::int from public.product_variants where variant_id = '33333333-3333-4333-8333-333333333333'),
-  1,
+  (select visible_count from rls_probe where label = 'active_variant'), 1,
   'anon can read an active variant of an ACTIVE product'
 );
-
 select is(
-  (select count(*)::int from public.product_variants where variant_id = '44444444-4444-4444-8444-444444444444'),
-  0,
+  (select visible_count from rls_probe where label = 'inactive_variant'), 0,
   'anon cannot read an inactive variant'
 );
-
 select is(
-  (select count(*)::int from public.product_variants where variant_id = '55555555-5555-4555-8555-555555555555'),
-  0,
+  (select visible_count from rls_probe where label = 'draft_product_variant'), 0,
   'anon cannot read a variant belonging to a non-ACTIVE product'
 );
 
@@ -85,10 +101,10 @@ select ok(
   'authenticated has no UPDATE privilege on product_variants'
 );
 
-reset role;
-
-select ok(
-  (select count(*)::int from public.products where product_id = '22222222-2222-4222-8222-222222222222') = 1,
+select is(
+  (select count(*)::integer from public.products
+    where product_id = '22222222-2222-4222-8222-222222222222'),
+  1,
   'the DRAFT product is present in the table and was only hidden by RLS'
 );
 

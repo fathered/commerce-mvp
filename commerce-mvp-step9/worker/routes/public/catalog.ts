@@ -2,7 +2,9 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AppBindings, AppEnv } from '../../types'
 import type { CatalogRepository } from '../../application/catalog/repository'
+import type { InventoryRepository } from '../../application/inventory/repository'
 import { createSupabaseCatalogRepository } from '../../infrastructure/catalog/supabase-catalog-repository'
+import { createSupabaseInventoryRepository } from '../../infrastructure/inventory/supabase-inventory-repository'
 import { getProductDetail, listCategories, listProducts } from '../../application/catalog/use-cases'
 
 const listProductsQuerySchema = z.object({
@@ -12,23 +14,30 @@ const listProductsQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
 })
 
-export type CatalogRepositoryFactory = (env: AppBindings) => CatalogRepository
+export type CatalogDependencies = {
+  catalog: CatalogRepository
+  inventory: InventoryRepository
+}
 
-const defaultRepositoryFactory: CatalogRepositoryFactory = (env) =>
-  createSupabaseCatalogRepository(env.SUPABASE_URL, env.SUPABASE_ANON_KEY)
+export type CatalogDependencyFactory = (env: AppBindings) => CatalogDependencies
+
+const defaultDependencyFactory: CatalogDependencyFactory = (env) => ({
+  catalog: createSupabaseCatalogRepository(env.SUPABASE_URL, env.SUPABASE_ANON_KEY),
+  inventory: createSupabaseInventoryRepository(env.SUPABASE_URL, env.SUPABASE_ANON_KEY),
+})
 
 /**
- * The repository factory is injected so route behaviour can be tested without a
- * live Supabase instance. Production wiring uses the default Supabase factory.
+ * Dependencies are injected so route behaviour can be tested without a live
+ * Supabase instance. Production wiring uses the default Supabase factory.
  */
-export function createCatalogRoute(repositoryFactory: CatalogRepositoryFactory = defaultRepositoryFactory) {
+export function createCatalogRoute(dependencyFactory: CatalogDependencyFactory = defaultDependencyFactory) {
   const catalogRoute = new Hono<AppEnv>()
 
   catalogRoute.get('/categories', async (c) => {
-    const categories = await listCategories(repositoryFactory(c.env))
+    const { catalog } = dependencyFactory(c.env)
 
     return c.json({
-      data: categories,
+      data: await listCategories(catalog),
       meta: { requestId: c.get('requestId') },
     })
   })
@@ -50,7 +59,8 @@ export function createCatalogRoute(repositoryFactory: CatalogRepositoryFactory =
       )
     }
 
-    const result = await listProducts(repositoryFactory(c.env), {
+    const { catalog, inventory } = dependencyFactory(c.env)
+    const result = await listProducts(catalog, inventory, {
       page: parsed.data.page,
       pageSize: parsed.data.pageSize,
       ...(parsed.data.categoryId ? { categoryId: parsed.data.categoryId } : {}),
@@ -64,7 +74,8 @@ export function createCatalogRoute(repositoryFactory: CatalogRepositoryFactory =
   })
 
   catalogRoute.get('/products/:slug', async (c) => {
-    const product = await getProductDetail(repositoryFactory(c.env), c.req.param('slug'))
+    const { catalog, inventory } = dependencyFactory(c.env)
+    const product = await getProductDetail(catalog, inventory, c.req.param('slug'))
 
     if (!product) {
       return c.json(

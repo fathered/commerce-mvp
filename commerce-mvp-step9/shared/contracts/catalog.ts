@@ -32,6 +32,7 @@ export type ProductSummary = {
   minPrice: number | null
   maxPrice: number | null
   categoryIds: string[]
+  variantIds: string[]
 }
 
 export type ProductDetail = {
@@ -56,4 +57,28 @@ export type ProductListResult = {
   page: number
   pageSize: number
   totalCount: number
+}
+
+/**
+ * Catalog data enriched with the Inventory slice's availability projection.
+ * Availability is a separate concern from the catalog record, so it is layered
+ * on by the application use case rather than produced by the catalog repository.
+ *
+ * `inStock` is boolean by design — see shared/contracts/inventory.ts.
+ */
+export type ProductVariantWithAvailability = ProductVariantSummary & {
+  inStock: boolean
+}
+
+/** `inStock` is true when at least one variant of the product is purchasable. */
+export type ProductSummaryWithAvailability = ProductSummary & {
+  inStock: boolean
+}
+
+export type ProductDetailWithAvailability = Omit<ProductDetail, 'variants'> & {
+  variants: ProductVariantWithAvailability[]
+}
+
+export type ProductListResultWithAvailability = Omit<ProductListResult, 'items'> & {
+  items: ProductSummaryWithAvailability[]
 }

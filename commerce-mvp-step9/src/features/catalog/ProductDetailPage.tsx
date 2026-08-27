@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { ProductDetail, ProductVariantSummary } from '../../../shared/contracts/catalog'
+import type {
+  ProductDetailWithAvailability,
+  ProductVariantWithAvailability,
+} from '../../../shared/contracts/catalog'
 import { fetchProductDetail } from './api'
 import { formatKrw } from './format'
 
@@ -8,12 +11,12 @@ type Props = {
   onBack: () => void
 }
 
-function selectableVariants(variants: ProductVariantSummary[]): ProductVariantSummary[] {
+function selectableVariants(variants: ProductVariantWithAvailability[]): ProductVariantWithAvailability[] {
   return variants.filter((variant) => variant.isActive)
 }
 
 export function ProductDetailPage({ slug, onBack }: Props) {
-  const [product, setProduct] = useState<ProductDetail | null>(null)
+  const [product, setProduct] = useState<ProductDetailWithAvailability | null>(null)
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -27,7 +30,10 @@ export function ProductDetailPage({ slug, onBack }: Props) {
       .then((data) => {
         if (controller.signal.aborted) return
         setProduct(data)
-        setSelectedVariantId(selectableVariants(data.variants)[0]?.variantId ?? null)
+        // Preselect a variant the customer can actually buy, not merely the first one.
+        const options = selectableVariants(data.variants)
+        const preselected = options.find((variant) => variant.inStock) ?? options[0]
+        setSelectedVariantId(preselected?.variantId ?? null)
         setError(null)
       })
       .catch((cause: unknown) => {
@@ -42,6 +48,8 @@ export function ProductDetailPage({ slug, onBack }: Props) {
   }, [slug])
 
   const selectedVariant = product?.variants.find((variant) => variant.variantId === selectedVariantId) ?? null
+  const options = product ? selectableVariants(product.variants) : []
+  const soldOut = options.length > 0 && options.every((variant) => !variant.inStock)
 
   return (
     <div className="catalog">
@@ -69,27 +77,28 @@ export function ProductDetailPage({ slug, onBack }: Props) {
             </p>
             {product.description && <p className="product-detail__description">{product.description}</p>}
 
-            {selectableVariants(product.variants).length > 0 && (
+            {options.length > 0 && (
               <div className="variant-select">
                 <p className="variant-select__label">옵션</p>
                 <div className="variant-select__options">
-                  {selectableVariants(product.variants).map((variant) => (
+                  {options.map((variant) => (
                     <button
                       key={variant.variantId}
                       type="button"
-                      className={
-                        variant.variantId === selectedVariantId
-                          ? 'chip chip--active'
-                          : 'chip'
-                      }
+                      className={variant.variantId === selectedVariantId ? 'chip chip--active' : 'chip'}
+                      disabled={!variant.inStock}
+                      aria-disabled={!variant.inStock}
                       onClick={() => setSelectedVariantId(variant.variantId)}
                     >
                       {variant.optionName ?? variant.skuCode}
+                      {!variant.inStock && ' (품절)'}
                     </button>
                   ))}
                 </div>
               </div>
             )}
+
+            {soldOut && <p className="product-detail__soldout">현재 모든 옵션이 품절입니다.</p>}
           </div>
         </div>
       )}
