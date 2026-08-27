@@ -15,6 +15,14 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    // Node scripts run outside the TS project; eslint has no type info to resolve
+    // Node globals such as URL/console here.
+    files: ['**/*.mjs'],
+    rules: {
+      'no-undef': 'off',
+    },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     rules: {
       'no-undef': 'off',

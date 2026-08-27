@@ -33,8 +33,231 @@ paths:
                         type: string
                   meta:
                     $ref: '#/components/schemas/ApiMeta'
+  /categories:
+    get:
+      operationId: listCategories
+      summary: List storefront categories
+      tags: [Catalog]
+      responses:
+        '200':
+          description: Categories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CategorySummary'
+                  meta:
+                    $ref: '#/components/schemas/ApiMeta'
+  /products:
+    get:
+      operationId: listProducts
+      summary: List purchasable products
+      description: >
+        Returns ACTIVE products only. Visibility is enforced by row level security,
+        not by the query. `inStock` is true when at least one active variant is
+        purchasable.
+      tags: [Catalog]
+      parameters:
+        - name: categoryId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: A page of products
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ProductListResult'
+                  meta:
+                    $ref: '#/components/schemas/ApiMeta'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /products/{slug}:
+    get:
+      operationId: getProductBySlug
+      summary: Get one product with its variants
+      tags: [Catalog]
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Product detail
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ProductDetail'
+                  meta:
+                    $ref: '#/components/schemas/ApiMeta'
+        '404':
+          description: No ACTIVE product matches the slug
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   schemas:
+    CategorySummary:
+      type: object
+      required: [categoryId, parentCategoryId, name, slug, displayOrder]
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        parentCategoryId:
+          type: [string, 'null']
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        displayOrder:
+          type: integer
+    ProductImage:
+      type: object
+      required: [url, displayOrder, isPrimary]
+      properties:
+        url:
+          type: string
+        displayOrder:
+          type: integer
+        isPrimary:
+          type: boolean
+    ProductVariant:
+      type: object
+      required: [variantId, skuCode, optionName, price, isActive, inStock]
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        skuCode:
+          type: string
+        optionName:
+          type: [string, 'null']
+        price:
+          type: integer
+          description: Server-authoritative price in integer KRW. Never accepted from a client.
+        isActive:
+          type: boolean
+        inStock:
+          type: boolean
+          description: >
+            Purchasable yes/no. Exact stock counts are deliberately not exposed:
+            whether the storefront may display them is an undecided product question.
+    ProductSummary:
+      type: object
+      required: [productId, name, slug, primaryImageUrl, minPrice, maxPrice, categoryIds, variantIds, inStock]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        primaryImageUrl:
+          type: [string, 'null']
+        minPrice:
+          type: [integer, 'null']
+        maxPrice:
+          type: [integer, 'null']
+        categoryIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        variantIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        inStock:
+          type: boolean
+    ProductListResult:
+      type: object
+      required: [items, page, pageSize, totalCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductSummary'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        totalCount:
+          type: integer
+    ProductDetail:
+      type: object
+      required: [productId, name, slug, description, images, variants, categoryIds]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: [string, 'null']
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductImage'
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductVariant'
+        categoryIds:
+          type: array
+          items:
+            type: string
+            format: uuid
     ApiMeta:
       type: object
       required: [requestId]

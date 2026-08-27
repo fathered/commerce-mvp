@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local development.
+# Values below are the well-known local Supabase defaults printed by `pnpm supabase:start`.
+SUPABASE_URL=http://127.0.0.1:54321
+SUPABASE_ANON_KEY=replace-with-local-anon-key-from-supabase-status

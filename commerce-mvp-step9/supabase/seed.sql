@@ -59,3 +59,44 @@ values
   ('00000000-0000-4000-8001-000000000004', 'HZ-M', 'M', 59000, true),
   ('00000000-0000-4000-8001-000000000005', 'SNK-260', '260', 79000, false)
 on conflict (sku_code) do nothing;
+
+-- Step 10 Inventory seed. Stock is seeded through the ledger RPC rather than a
+-- direct INSERT so the seeded state has matching inventory_movements rows, the
+-- same way production stock arrives.
+-- 'BCT-L-BLK' is left at zero on purpose: it is the out-of-stock fixture the
+-- storefront and the database tests rely on.
+do $$
+declare
+  v_seed record;
+begin
+  for v_seed in
+    select * from (
+      values
+        ('BCT-S-WHT', 25),
+        ('BCT-M-WHT', 40),
+        ('BCT-L-BLK', 0),
+        ('DP-30', 12),
+        ('DP-32', 8),
+        ('WBE-BLK', 60),
+        ('WBE-WHT', 5),
+        ('HZ-M', 30),
+        ('SNK-260', 0)
+    ) as seeded(sku_code, quantity)
+  loop
+    insert into public.inventory (variant_id, on_hand_quantity)
+    select variant_id, 0
+    from public.product_variants
+    where sku_code = v_seed.sku_code
+    on conflict (variant_id) do nothing;
+
+    if v_seed.quantity > 0 then
+      perform private.adjust_on_hand(
+        (select variant_id from public.product_variants where sku_code = v_seed.sku_code),
+        v_seed.quantity,
+        'RECEIPT',
+        'seed initial stock'
+      );
+    end if;
+  end loop;
+end;
+$$;

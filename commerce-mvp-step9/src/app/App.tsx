@@ -1,54 +1,39 @@
 import { useEffect, useState } from 'react'
+import { ProductDetailPage } from '../features/catalog/ProductDetailPage'
+import { ProductListPage } from '../features/catalog/ProductListPage'
 
-type Health = {
-  status: 'ok'
-  service: string
-  version: string
+type Route = { name: 'list' } | { name: 'detail'; slug: string }
+
+function parseHash(hash: string): Route {
+  const match = hash.match(/^#\/products\/(.+)$/)
+  return match ? { name: 'detail', slug: decodeURIComponent(match[1] ?? '') } : { name: 'list' }
 }
 
 export function App() {
-  const [health, setHealth] = useState<Health | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash))
 
   useEffect(() => {
-    const controller = new AbortController()
-
-    fetch('/api/v1/health', { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`Health check failed: ${response.status}`)
-        }
-        return (await response.json()) as { data: Health }
-      })
-      .then(({ data }) => setHealth(data))
-      .catch((cause: unknown) => {
-        if (cause instanceof DOMException && cause.name === 'AbortError') return
-        setError(cause instanceof Error ? cause.message : 'Unknown error')
-      })
-
-    return () => controller.abort()
+    const onHashChange = () => setRoute(parseHash(window.location.hash))
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
+  if (route.name === 'detail') {
+    return (
+      <ProductDetailPage
+        slug={route.slug}
+        onBack={() => {
+          window.location.hash = ''
+        }}
+      />
+    )
+  }
+
   return (
-    <main className="shell">
-      <section className="card">
-        <p className="eyebrow">Commerce-MVP · Step 9</p>
-        <h1>Executable Foundation</h1>
-        <p>
-          React/Vite SPA와 Cloudflare Worker API가 같은 프로젝트에서 동작하는
-          최소 실행 기반입니다.
-        </p>
-        <dl>
-          <div>
-            <dt>API</dt>
-            <dd>{health ? `${health.status} · ${health.service}` : error ?? 'checking…'}</dd>
-          </div>
-          <div>
-            <dt>Version</dt>
-            <dd>{health?.version ?? '—'}</dd>
-          </div>
-        </dl>
-      </section>
-    </main>
+    <ProductListPage
+      onSelectProduct={(slug) => {
+        window.location.hash = `/products/${encodeURIComponent(slug)}`
+      }}
+    />
   )
 }
